@@ -1,0 +1,49 @@
+name: Pokemulador DS para Linux
+
+# Para probar en un PC con Linux las salas de HeartGold y SoulSilver (veros por el mapa):
+# pc/linux-ds (pokemulador-ds) con el mismo ds_mapa.go que la consola, y el enlace de la consola
+# (sin clave: entra en Tailscale con tu cuenta) compilado para PC. Sale como artefacto
+# «pokemulador-ds-linux» (un .tar.gz con los dos programas y cómo usarlos).
+
+on:
+  push:
+    branches-ignore: [ master ]
+    paths:
+      - 'pc/linux-ds/**'
+      - 'consola/enlace/**'
+      - 'consola/pokemon/ds_mapa.go'
+      - '.github/workflows/pokemulador-linux.yml'
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: pokemulador-ds y enlace (Linux x86-64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: consola/enlace/go.mod
+          cache-dependency-path: consola/enlace/go.sum
+      - name: Enlace de las salas (sin clave)
+        working-directory: consola/enlace
+        run: |
+          go vet ./...
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../pokemulador-ds-linux/enlace .
+      - name: pokemulador-ds
+        working-directory: pc/linux-ds
+        run: |
+          cp ../../consola/pokemon/ds_mapa.go .
+          go vet ./...
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../pokemulador-ds-linux/pokemulador-ds .
+          cp LEEME.txt ../../pokemulador-ds-linux/
+      - name: Paquete
+        run: |
+          chmod +x pokemulador-ds-linux/enlace pokemulador-ds-linux/pokemulador-ds
+          tar czf pokemulador-ds-linux.tar.gz pokemulador-ds-linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pokemulador-ds-linux
+          path: pokemulador-ds-linux.tar.gz
+          retention-days: 30
