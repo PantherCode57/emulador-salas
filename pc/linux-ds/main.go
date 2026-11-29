@@ -157,12 +157,34 @@ func main() {
 	args = append(args, "-L", core, *rom, "--appendconfig", cfg)
 	log.Printf("juego: %s %s", programa, strings.Join(args, " "))
 	juego := exec.Command(programa, args...)
-	juego.Stdout, juego.Stderr = nil, nil
+	// Las librerías que trae el paquete (las que el PC puede no tener, como libjack).
+	if libs := junto("RetroArch", "usr", "lib"); strings.HasPrefix(programa, junto("RetroArch")) && existe(libs) {
+		juego.Env = append(os.Environ(), "LD_LIBRARY_PATH="+libs+":"+os.Getenv("LD_LIBRARY_PATH"))
+	}
+	registroRA := filepath.Join(carpeta, "retroarch.txt")
+	if f, err := os.Create(registroRA); err == nil {
+		juego.Stdout, juego.Stderr = f, f
+		defer f.Close()
+	}
 	if err := juego.Start(); err != nil {
 		log.Fatalf("No se pudo abrir RetroArch: %v", err)
 	}
+	empezo := time.Now()
 	fin := make(chan struct{})
-	go func() { _ = juego.Wait(); close(fin) }()
+	go func() {
+		_ = juego.Wait()
+		if time.Since(empezo) < 15*time.Second {
+			fmt.Printf("\n  RetroArch se ha cerrado nada más abrirse. Esto es lo último que ha dicho (%s):\n\n", registroRA)
+			if b, err := os.ReadFile(registroRA); err == nil {
+				lineas := strings.Split(strings.TrimSpace(string(b)), "\n")
+				for _, l := range lineas[max(0, len(lineas)-15):] {
+					fmt.Println("    " + l)
+				}
+			}
+			fmt.Println()
+		}
+		close(fin)
+	}()
 
 	// 3. El mapa, cuando se sepa quién tiene la sala.
 	srm := filepath.Join(partidas, strings.TrimSuffix(filepath.Base(*rom), filepath.Ext(*rom))+".srm")
