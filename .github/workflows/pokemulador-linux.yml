@@ -3,7 +3,9 @@ name: Pokemulador DS para Linux
 # Para probar en un PC con Linux las salas de HeartGold y SoulSilver (veros por el mapa):
 # pc/linux-ds (pokemulador-ds) con el mismo ds_mapa.go que la consola, y el enlace de la consola
 # (sin clave: entra en Tailscale con tu cuenta) compilado para PC. Sale como artefacto
-# «pokemulador-ds-linux» (un .tar.gz con los dos programas y cómo usarlos).
+# «pokemulador-ds-linux» (un .tar.gz con los dos programas y cómo usarlos). Lleva también RetroArch
+# (el AppImage oficial ya abierto, para no necesitar FUSE) y el núcleo melonDS DS, bajados aquí del
+# buildbot de libretro: hay redes que no dejan llegar a él desde el PC.
 
 on:
   push:
@@ -38,6 +40,21 @@ jobs:
           go vet ./...
           CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../../pokemulador-ds-linux/pokemulador-ds .
           cp LEEME.txt ../../pokemulador-ds-linux/
+      - name: RetroArch y melonDS DS
+        run: |
+          set -e
+          cd pokemulador-ds-linux
+          curl -fL --retry 3 -o /tmp/RetroArch.7z https://buildbot.libretro.com/stable/1.22.2/linux/x86_64/RetroArch.7z \
+            || curl -fL --retry 3 -o /tmp/RetroArch.7z https://buildbot.libretro.com/nightly/linux/x86_64/RetroArch.7z
+          7z x -y -o/tmp/ra /tmp/RetroArch.7z > /dev/null
+          imagen=$(find /tmp/ra -name '*.AppImage' | head -n1)
+          chmod +x "$imagen"
+          (cd /tmp && "$imagen" --appimage-extract > /dev/null)
+          mv /tmp/squashfs-root RetroArch
+          mkdir -p nucleos
+          curl -fL --retry 3 -o /tmp/melondsds.zip https://buildbot.libretro.com/nightly/linux/x86_64/latest/melondsds_libretro.so.zip
+          unzip -o -q /tmp/melondsds.zip -d nucleos
+          ls -la RetroArch/AppRun nucleos
       - name: Paquete
         run: |
           chmod +x pokemulador-ds-linux/enlace pokemulador-ds-linux/pokemulador-ds
@@ -47,3 +64,4 @@ jobs:
           name: pokemulador-ds-linux
           path: pokemulador-ds-linux.tar.gz
           retention-days: 30
+          compression-level: 0
