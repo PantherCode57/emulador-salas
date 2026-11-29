@@ -336,6 +336,8 @@ type posicionDS struct {
 	X      int32  `json:"x"`
 	Z      int32  `json:"z"`
 	T      int64  `json:"t"`
+	Sexo   int    `json:"sexo"` // 0 chico, 1 chica (el móvil pinta a Eco o a Lyra)
+	Dir    int    `json:"dir"`  // hacia dónde mira: 0 arriba, 1 abajo, 2 izquierda, 3 derecha
 }
 
 // centralitaDS: la del anfitrión. Reparte cada línea a todos los demás.
@@ -452,7 +454,7 @@ func seguirDS(ctx context.Context, id, nombre string, srm string) {
 	}
 	logf("mapa DS: %s, memoria con %s", codigo, mem.cmd)
 
-	yo := posicionDS{ID: id, Nombre: nombre, Estado: "buscando"}
+	yo := posicionDS{ID: id, Nombre: nombre, Estado: "buscando", Dir: 1}
 	amigos := map[string]posicionDS{}
 	var muAmigos sync.Mutex
 	salida := make(chan []byte, 4)
@@ -536,7 +538,23 @@ func seguirDS(ctx context.Context, id, nombre string, srm string) {
 			yo.Mapa = l.mapa
 			if jugador >= 0 {
 				if p, err := mem.leer(uint32(jugador), 12); err == nil {
-					yo.X, yo.Z = s32(p, 0), s32(p, 8)
+					nx, nz := s32(p, 0), s32(p, 8)
+					if yo.Estado == "ok" {
+						switch {
+						case nz < yo.Z:
+							yo.Dir = 0
+						case nz > yo.Z:
+							yo.Dir = 1
+						case nx < yo.X:
+							yo.Dir = 2
+						case nx > yo.X:
+							yo.Dir = 3
+						}
+					}
+					yo.X, yo.Z = nx, nz
+				}
+				if b, err := mem.leer(uint32(bloque+0x7C), 1); err == nil && b[0] <= 1 {
+					yo.Sexo = int(b[0])
 				}
 				if yo.Estado != "ok" {
 					mensajeRA("Sala DS: ¡te veo! Tus amigos ya saben dónde estás")

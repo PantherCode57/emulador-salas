@@ -53,7 +53,7 @@ class MapaDs(
     private val marcas: (List<Marca>) -> Unit = {},
 ) {
     /** Un amigo en tu mapa: cuántas casillas está a tu derecha (dx) y abajo (dz). */
-    data class Marca(val id: String, val nombre: String, val dx: Int, val dz: Int)
+    data class Marca(val id: String, val nombre: String, val dx: Int, val dz: Int, val sexo: Int, val dir: Int)
 
     private var trabajo: Job? = null
 
@@ -72,11 +72,15 @@ class MapaDs(
         val x: Int,
         val z: Int,
         val t: Long,
+        /** 0 chico, 1 chica (para pintar a Eco o a Lyra). */
+        val sexo: Int = 0,
+        /** Hacia dónde mira: 0 arriba, 1 abajo, 2 izquierda, 3 derecha. */
+        val dir: Int = 1,
     ) {
         fun json(): String =
             JSONObject()
                 .put("id", id).put("nombre", nombre).put("estado", estado)
-                .put("mapa", mapa).put("x", x).put("z", z).put("t", t)
+                .put("mapa", mapa).put("x", x).put("z", z).put("t", t).put("sexo", sexo).put("dir", dir)
                 .toString()
 
         companion object {
@@ -86,6 +90,7 @@ class MapaDs(
                     Posicion(
                         j.optString("id"), j.optString("nombre"), j.optString("estado"),
                         j.optInt("mapa"), j.optInt("x"), j.optInt("z"), j.optLong("t"),
+                        j.optInt("sexo"), j.optInt("dir", 1),
                     )
                 }.getOrNull()
         }
@@ -185,7 +190,19 @@ class MapaDs(
                 yo =
                     if (jugador >= 0) {
                         if (yo.estado != "ok") avisar("Sala DS: ¡te veo! Tus amigos ya saben dónde estás")
-                        yo.copy(estado = "ok", mapa = mapa, x = ram.getInt(jugador), z = ram.getInt(jugador + 8))
+                        val nx = ram.getInt(jugador)
+                        val nz = ram.getInt(jugador + 8)
+                        val dir =
+                            when {
+                                yo.estado != "ok" || yo.mapa != mapa -> yo.dir
+                                nz < yo.z -> 0
+                                nz > yo.z -> 1
+                                nx < yo.x -> 2
+                                nx > yo.x -> 3
+                                else -> yo.dir
+                            }
+                        val sexo = (ram.get(bloque + 0x7C).toInt() and 0xFF).coerceIn(0, 1)
+                        yo.copy(estado = "ok", mapa = mapa, x = nx, z = nz, dir = dir, sexo = sexo)
                     } else {
                         yo.copy(estado = "buscando", mapa = mapa)
                     }
@@ -435,7 +452,7 @@ class MapaDs(
                 emptyList()
             } else {
                 amigos.filter { it.estado == "ok" && it.mapa == yo.mapa }
-                    .map { Marca(it.id, it.nombre, it.x - yo.x, it.z - yo.z) }
+                    .map { Marca(it.id, it.nombre, it.x - yo.x, it.z - yo.z, it.sexo, it.dir) }
             }
 
         /** El aviso para la pantalla y si hay alguien en tu mapa. */
