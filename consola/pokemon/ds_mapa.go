@@ -228,6 +228,50 @@ func buscarBloque(ram, firma []byte) int {
 	}
 }
 
+// buscarBloqueSinPartida: el bloque pequeño de la partida en la memoria sin ayuda del .srm (hay
+// núcleos de DS que guardan la partida por su cuenta y no la dan). Se reconoce por cómo es: el nombre
+// del entrenador en 0x64 (letras de la DS, de 1 a 7, y 0xFFFF al final), el dinero en 0x78 (como
+// mucho 999999), el sexo en 0x7C (0 o 1), el idioma en 0x7D (1 a 8) y el mapa en 0x1234 (1 a 999)
+// con una casilla con sentido detrás. Si salen varios, vale el primero.
+func buscarBloqueSinPartida(ram []byte) int {
+	for base := 0; base+offMapa+16 <= len(ram); base += 4 {
+		if pareceBloque(ram, base) {
+			return base
+		}
+	}
+	return -1
+}
+
+func pareceBloque(ram []byte, base int) bool {
+	if m := s32(ram, base+offMapa); m < 1 || m > 999 {
+		return false
+	}
+	if ram[base+0x7C] > 1 || ram[base+0x7D] < 1 || ram[base+0x7D] > 8 {
+		return false
+	}
+	if binary.LittleEndian.Uint32(ram[base+0x78:]) > 999999 {
+		return false
+	}
+	if x, z := s32(ram, base+offMapa+8), s32(ram, base+offMapa+12); x < 0 || x > 4095 || z < 0 || z > 4095 {
+		return false
+	}
+	letras := 0
+	for i := 0; i < 8; i++ {
+		c := binary.LittleEndian.Uint16(ram[base+offNombre+2*i:])
+		if c == 0xFFFF {
+			break
+		}
+		if c == 0 || c > 0x01EF {
+			return false
+		}
+		letras++
+	}
+	if letras == 0 || letras > 7 {
+		return false
+	}
+	return binary.LittleEndian.Uint16(ram[base+offNombre+2*letras:]) == 0xFFFF
+}
+
 // lugar: el mapa en el que estás y la casilla por la que entraste (o donde guardaste).
 type lugar struct{ mapa, x, z int32 }
 
@@ -436,18 +480,25 @@ func seguirDS(ctx context.Context, id, nombre string, srm string) {
 		ahora := time.Now()
 		// 1. La partida en la memoria.
 		if bloque < 0 && !ahora.Before(proximaBusqueda) {
-			proximaBusqueda = ahora.Add(20 * time.Second)
+			proximaBusqueda = ahora.Add(8 * time.Second)
 			datos, _ := os.ReadFile(srm)
 			firma := firmaPartida(datos)
-			if firma == nil {
-				yo.Estado = "sin-partida"
-				mensajeRA("Sala DS: guarda la partida una vez para que te encuentren en el mapa")
-			} else if ram, err := mem.todaLaRam(); err != nil {
+			if ram, err := mem.todaLaRam(); err != nil {
 				logf("mapa DS: leer la memoria: %v", err)
-			} else if bloque = buscarBloque(ram, firma); bloque < 0 {
-				logf("mapa DS: no encuentro la partida en la memoria (¿aún en el menú del juego?)")
 			} else {
-				logf("mapa DS: partida en 0x%07x", 0x02000000+bloque)
+				if firma != nil {
+					bloque = buscarBloque(ram, firma)
+				}
+				if bloque < 0 {
+					// Sin .srm (o no casa): se busca la partida por cómo es.
+					bloque = buscarBloqueSinPartida(ram)
+				}
+				if bloque < 0 {
+					yo.Estado = "sin-partida"
+					logf("mapa DS: no encuentro la partida en la memoria (¿aún en el menú del juego?)")
+				} else {
+					logf("mapa DS: partida en 0x%07x (con .srm: %v)", 0x02000000+bloque, firma != nil)
+				}
 			}
 		}
 		// 2. Dónde estás.
