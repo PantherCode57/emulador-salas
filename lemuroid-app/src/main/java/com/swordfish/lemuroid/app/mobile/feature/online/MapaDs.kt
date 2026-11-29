@@ -142,21 +142,24 @@ class MapaDs(
                 candidatasBase = bases
             }
             if (bloque < 0 && ahora >= proximaBusqueda) {
-                proximaBusqueda = ahora + 20_000
+                proximaBusqueda = ahora + 8_000
+                // Con el .srm si el núcleo lo da; si no (melonDS y DeSmuME guardan la partida por su
+                // cuenta), por cómo es el bloque de la partida.
                 val firma = firmaPartida(leerPartida())
-                if (firma == null) {
-                    yo = yo.copy(estado = "sin-partida")
-                    avisar("Sala DS: guarda la partida una vez para que te encuentren en el mapa")
-                } else {
-                    for (b in candidatasBase) {
-                        val encontrado = buscarBloque(estado, b, firma)
-                        if (encontrado >= 0) {
-                            base = b
-                            bloque = encontrado
-                            break
-                        }
+                for (b in candidatasBase) {
+                    val encontrado = if (firma != null) buscarBloque(estado, b, firma) else -1
+                    val bueno = if (encontrado >= 0) encontrado else buscarBloqueSinPartida(estado, b)
+                    if (bueno >= 0) {
+                        base = b
+                        bloque = bueno
+                        break
                     }
-                    Timber.i("Mapa DS: memoria en %x, partida en %x", base, bloque)
+                }
+                if (bloque < 0) {
+                    yo = yo.copy(estado = "sin-partida")
+                    Timber.i("Mapa DS: no encuentro la partida en la memoria (¿aún en el menú del juego?)")
+                } else {
+                    Timber.i("Mapa DS: memoria en %x, partida en %x (con .srm: %s)", base, bloque, firma != null)
                 }
             }
             val ram = ByteBuffer.wrap(estado, base, TAM_RAM).slice().order(ByteOrder.LITTLE_ENDIAN)
@@ -327,6 +330,45 @@ class MapaDs(
                 i = indice(e, firma, i + 1)
             }
             return -1
+        }
+
+        /**
+         * El bloque de la partida sin el .srm: el nombre del entrenador en 0x64 (letras de la DS, de 1
+         * a 7, y 0xFFFF al final), el dinero en 0x78 (como mucho 999999), el sexo en 0x7C (0 o 1), el
+         * idioma en 0x7D (1 a 8) y el mapa en 0x1234 (1 a 999) con una casilla con sentido detrás.
+         */
+        fun buscarBloqueSinPartida(
+            e: ByteArray,
+            base: Int,
+        ): Int {
+            val ram = ByteBuffer.wrap(e, base, TAM_RAM).slice().order(ByteOrder.LITTLE_ENDIAN)
+            var b = 0
+            while (b + OFF_MAPA + 16 <= TAM_RAM) {
+                if (pareceBloque(ram, b)) return b
+                b += 4
+            }
+            return -1
+        }
+
+        private fun pareceBloque(
+            ram: ByteBuffer,
+            b: Int,
+        ): Boolean {
+            if (ram.getInt(b + OFF_MAPA) !in 1..999) return false
+            val sexo = ram.get(b + 0x7C).toInt() and 0xFF
+            val idioma = ram.get(b + 0x7D).toInt() and 0xFF
+            if (sexo > 1 || idioma !in 1..8) return false
+            if ((ram.getInt(b + 0x78).toLong() and 0xFFFFFFFFL) > 999_999L) return false
+            if (ram.getInt(b + OFF_MAPA + 8) !in 0..4095 || ram.getInt(b + OFF_MAPA + 12) !in 0..4095) return false
+            var letras = 0
+            while (letras < 8) {
+                val c = ram.getShort(b + OFF_NOMBRE + 2 * letras).toInt() and 0xFFFF
+                if (c == 0xFFFF) break
+                if (c == 0 || c > 0x01EF) return false
+                letras++
+            }
+            if (letras == 0 || letras > 7) return false
+            return (ram.getShort(b + OFF_NOMBRE + 2 * letras).toInt() and 0xFFFF) == 0xFFFF
         }
 
         private fun indice(
