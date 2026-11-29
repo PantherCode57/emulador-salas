@@ -428,6 +428,8 @@ func seguirDS(ctx context.Context, id, nombre string, srm string) {
 	ultimoMensaje := ""
 	var cuandoMensaje time.Time
 	proximaBusqueda := time.Now()
+	var antes posicionDS
+	var cuandoAntes time.Time
 	mensajeRA("Sala DS: buscándote en el mapa…")
 
 	for esperar(500 * time.Millisecond) {
@@ -494,6 +496,10 @@ func seguirDS(ctx context.Context, id, nombre string, srm string) {
 			}
 		}
 		// 3. Contarlo y enseñar a los amigos.
+		if yo.Estado == "ok" && (yo.Mapa != antes.Mapa || yo.X != antes.X || yo.Z != antes.Z) && ahora.Sub(cuandoAntes) > 3*time.Second {
+			logf("mapa DS: tú estás en el mapa %d, casilla %d,%d", yo.Mapa, yo.X, yo.Z)
+			antes, cuandoAntes = yo, ahora
+		}
 		yo.T = ahora.UnixMilli()
 		if j, err := json.Marshal(yo); err == nil {
 			select {

@@ -1,0 +1,29 @@
+POKEMULADOR DS PARA LINUX: prueba de las salas de HeartGold y SoulSilver
+========================================================================
+
+Sirve para comprobar en un PC con Linux que en una sala os veis por el mapa.
+Hace lo mismo que la app Pokémon de la consola: entra en la sala, abre el juego
+en RetroArch con melonDS DS y te dice dónde está cada amigo, en la pantalla del
+juego y en esta terminal.
+
+Antes, una vez:
+  1. RetroArch instalado. Por ejemplo, con Flatpak:
+       flatpak install flathub org.libretro.RetroArch
+  2. Abre RetroArch y en Menú principal > Actualizador en línea > Descargar núcleos
+     baja «Nintendo - DS (melonDS DS)».
+
+Para jugar (en la carpeta donde está este archivo):
+  Crear una sala (te da el código para tu amigo):
+    ./pokemulador-ds --rom ~/Descargas/TU_JUEGO.nds --nombre Martín
+
+  Entrar en la sala de un amigo (consola, móvil u otro PC):
+    ./pokemulador-ds --rom ~/Descargas/TU_JUEGO.nds --codigo ABC123 --nombre Martín
+
+La primera vez sale una dirección de Tailscale: ábrela en el navegador y entra con
+la misma cuenta que la consola. Luego carga tu partida. Si todo va bien, sale:
+  «Sala DS: ¡te veo!»   y   «mapa DS: tú estás en el mapa 3, casilla 10,20»
+Y cuando tu amigo esté en tu mapa: «Pablo está en tu mapa».
+
+Si no os encuentra, mándale a Claude lo que sale en la terminal.
+Si no encuentra RetroArch o el núcleo:
+  ./pokemulador-ds --rom ... --retroarch /ruta/retroarch --nucleo /ruta/melondsds_libretro.so
