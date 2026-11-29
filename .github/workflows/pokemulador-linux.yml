@@ -55,6 +55,35 @@ jobs:
           curl -fL --retry 3 -o /tmp/melondsds.zip https://buildbot.libretro.com/nightly/linux/x86_64/latest/melondsds_libretro.so.zip
           unzip -o -q /tmp/melondsds.zip -d nucleos
           ls -la RetroArch/AppRun nucleos
+      - name: Librerías de RetroArch
+        # El AppImage no trae todas (p. ej. libjack): se instalan aquí las que falten y se copian al
+        # paquete todas menos las del sistema básico y las de la pantalla y la gráfica, que tienen que
+        # ser las del PC. pokemulador-ds abre RetroArch con LD_LIBRARY_PATH=RetroArch/usr/lib.
+        run: |
+          set -e
+          ra=pokemulador-ds-linux/RetroArch/usr/bin/retroarch
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -y -q apt-file > /dev/null
+          sudo apt-file update > /dev/null
+          for vuelta in 1 2 3 4; do
+            faltan=$(LD_LIBRARY_PATH=pokemulador-ds-linux/RetroArch/usr/lib ldd "$ra" | awk '/not found/{print $1}' | sort -u)
+            [ -z "$faltan" ] && break
+            echo "Faltan: $faltan"
+            for l in $faltan; do
+              paquete=$(apt-file search -l "/$l" | head -n1)
+              [ -n "$paquete" ] && sudo apt-get install -y -q "$paquete" > /dev/null || echo "::warning::sin paquete para $l"
+            done
+          done
+          mkdir -p pokemulador-ds-linux/RetroArch/usr/lib
+          sistema='^(ld-linux|libc\.|libm\.|libdl\.|libpthread\.|librt\.|libresolv\.|libGL|libEGL|libgbm|libdrm|libvulkan|libX|libxcb|libwayland|libasound|libpulse|libudev|libdbus|libsystemd|libstdc\+\+|libgcc_s)'
+          LD_LIBRARY_PATH=pokemulador-ds-linux/RetroArch/usr/lib ldd "$ra" | awk '/=> \//{print $3}' | while read -r lib; do
+            nombre=$(basename "$lib")
+            if ! echo "$nombre" | grep -Eq "$sistema"; then
+              cp -Ln "$lib" pokemulador-ds-linux/RetroArch/usr/lib/ 2>/dev/null || true
+            fi
+          done
+          ls pokemulador-ds-linux/RetroArch/usr/lib
+          LD_LIBRARY_PATH=pokemulador-ds-linux/RetroArch/usr/lib ldd "$ra" | grep "not found" && exit 1 || true
       - name: Paquete
         run: |
           chmod +x pokemulador-ds-linux/enlace pokemulador-ds-linux/pokemulador-ds
