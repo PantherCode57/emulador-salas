@@ -23,6 +23,7 @@ import com.swordfish.lemuroid.lib.game.GameLoaderException
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
 import com.swordfish.lemuroid.lib.library.db.entity.Game
+import com.swordfish.lemuroid.app.mobile.feature.online.SpritesDs
 import com.swordfish.lemuroid.lib.storage.RomFiles
 import com.swordfish.libretrodroid.GLRetroView
 import com.swordfish.libretrodroid.GLRetroViewData
@@ -223,10 +224,15 @@ class GameViewModelRetroGameView(
             when (val gameFiles = gameData.gameFiles) {
                 is RomFiles.Standard -> {
                     gameFilePath = gameFiles.files.first().absolutePath
+                    val rom = gameFiles.files.first()
+                    SpritesDs.abrirRom = { java.io.FileInputStream(rom).channel }
                 }
 
                 is RomFiles.Virtual -> {
                     gameVirtualFiles = gameFiles.files.map { VirtualFile(it.filePath, it.fd) }
+                    // Los personajes de las salas de DS se leen de la ROM (con pread: no mueve el fd).
+                    val fd = gameFiles.files.firstOrNull { it.filePath.endsWith(".nds", true) }?.fd
+                    SpritesDs.abrirRom = fd?.let { { java.io.FileInputStream(it.dup().fileDescriptor).channel } }
                 }
             }
 
