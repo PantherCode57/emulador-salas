@@ -16,7 +16,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntSize
+import android.graphics.Bitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -40,9 +53,10 @@ import kotlin.math.roundToInt
  *
  * En el mapa la cámara sigue a tu personaje: está siempre en el centro de la pantalla de arriba
  * (256×192, casillas de 16 píxeles). Así que un amigo que está dx casillas a la derecha y dz abajo
- * se pinta en (128 + 16·dx, 100 + 16·dz). La cámara de estos juegos está un poco inclinada, así que
- * lejos de ti la posición es aproximada. El muñeco es nuestro (no un sprite del juego) y va por
- * encima de todo: no se esconde detrás de árboles ni de casas.
+ * se pinta con los pies en (128 + 16·dx, 98 + 16·dz). La cámara de estos juegos está un poco
+ * inclinada, así que lejos de ti la posición es aproximada. El personaje es el original (Eco o Lyra,
+ * sacado de la ROM del jugador: SpritesDs), mirando hacia donde anda; va por encima de todo, así que
+ * no se esconde detrás de árboles ni de casas.
  *
  * ladoALado: las pantallas de la DS una al lado de la otra (512×192) en vez de una encima de otra
  * (256×384, lo normal en el móvil).
@@ -65,6 +79,17 @@ fun MapaDsCapa(
         val densidad = LocalDensity.current
         val anchoArriba = with(densidad) { (256f * escala).toDp() }
         val altoArriba = with(densidad) { (192f * escala).toDp() }
+        // Eco y Lyra, sacados de la ROM del jugador (SpritesDs).
+        val hojas by produceState(emptyMap<Int, List<ImageBitmap>>()) {
+            value =
+                withContext(Dispatchers.IO) {
+                    SpritesDs.hojas().mapValues { (_, h) ->
+                        h.imagenes.map {
+                            Bitmap.createBitmap(it, SpritesDs.LADO, SpritesDs.LADO, Bitmap.Config.ARGB_8888).asImageBitmap()
+                        }
+                    }
+                }
+        }
         Box(
             modifier =
                 Modifier
@@ -73,7 +98,7 @@ fun MapaDsCapa(
                     .clipToBounds(),
         ) {
             marcas.forEach { m ->
-                key(m.id) { Amigo(m, escala) }
+                key(m.id) { Amigo(m, escala, hojas) }
             }
         }
     }
@@ -83,15 +108,26 @@ fun MapaDsCapa(
 private fun Amigo(
     m: MapaDs.Marca,
     escala: Float,
+    hojas: Map<Int, List<ImageBitmap>>,
 ) {
     // Las posiciones llegan cada segundo: se va de una a otra andando, como en el juego.
     val dx by animateFloatAsState(m.dx.toFloat(), tween(950, easing = LinearEasing), label = "dx")
     val dz by animateFloatAsState(m.dz.toFloat(), tween(950, easing = LinearEasing), label = "dz")
     if (abs(dx) > 9f || abs(dz) > 7f) return // fuera de la pantalla
+    val andando = abs(dx - m.dx) > 0.01f || abs(dz - m.dz) > 0.01f
+    var paso by remember { mutableIntStateOf(0) }
+    LaunchedEffect(andando) {
+        paso = 0
+        while (andando) {
+            delay(130)
+            paso = (paso + 1) % 4
+        }
+    }
     val color = colorDe(m.id)
-    val casilla = 16f * escala
     val centroX = (128f + 16f * dx) * escala
-    val pies = (100f + 16f * dz + 8f) * escala
+    // Los pies de tu personaje están en y≈98 de la pantalla de arriba (medido en el juego).
+    val pies = (98f + 16f * dz) * escala
+    val imagenes = hojas[m.sexo] ?: hojas.values.firstOrNull()
     Layout(
         content = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -107,13 +143,26 @@ private fun Amigo(
                             .background(color.copy(alpha = 0.85f), RoundedCornerShape(6.dp))
                             .padding(horizontal = 4.dp, vertical = 1.dp),
                 )
-                Muneco(color, with(LocalDensity.current) { (casilla * 1.4f).toDp() })
+                val lado = with(LocalDensity.current) { (SpritesDs.LADO * escala).toDp() }
+                if (imagenes != null) {
+                    val imagen = imagenes[(m.dir.coerceIn(0, 3)) * 4 + paso]
+                    Canvas(modifier = Modifier.size(lado)) {
+                        drawImage(
+                            imagen,
+                            dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+                            filterQuality = FilterQuality.None,
+                        )
+                    }
+                } else {
+                    Muneco(color, lado * 0.7f)
+                }
             }
         },
     ) { medibles, restricciones ->
         val p = medibles.first().measure(restricciones.copy(minWidth = 0, minHeight = 0))
         layout(restricciones.maxWidth, restricciones.maxHeight) {
-            p.place((centroX - p.width / 2f).roundToInt(), (pies - p.height).roundToInt())
+            // El sprite de 32×32 tiene los pies unos 4 píxeles por encima de su borde de abajo.
+            p.place((centroX - p.width / 2f).roundToInt(), (pies - p.height + 4f * escala).roundToInt())
         }
     }
 }
