@@ -199,10 +199,19 @@ func main() {
 	}
 }
 
-// buscarRetroArch: el de --retroarch, el del sistema o el de Flatpak.
+// junto: una ruta al lado de este programa (el paquete trae RetroArch y el núcleo).
+func junto(partes ...string) string {
+	yo, _ := os.Executable()
+	return filepath.Join(append([]string{filepath.Dir(yo)}, partes...)...)
+}
+
+// buscarRetroArch: el de --retroarch, el que viene en el paquete, el del sistema o el de Flatpak.
 func buscarRetroArch(dado, casa string) (string, []string) {
 	if dado != "" {
 		return dado, nil
+	}
+	if r := junto("RetroArch", "AppRun"); existe(r) {
+		return r, nil
 	}
 	if r, err := exec.LookPath("retroarch"); err == nil {
 		return r, nil
@@ -222,6 +231,7 @@ func buscarRetroArch(dado, casa string) (string, []string) {
 
 func buscarNucleo(casa string) string {
 	carpetas := []string{
+		junto("nucleos"),
 		filepath.Join(casa, ".config", "retroarch", "cores"),
 		filepath.Join(casa, ".var", "app", "org.libretro.RetroArch", "config", "retroarch", "cores"),
 		"/usr/lib/libretro", "/usr/lib64/libretro", "/usr/lib/x86_64-linux-gnu/libretro",
