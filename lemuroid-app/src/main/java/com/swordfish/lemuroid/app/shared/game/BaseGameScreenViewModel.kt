@@ -12,7 +12,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.swordfish.lemuroid.app.mobile.feature.game.GameService
+import com.swordfish.lemuroid.app.mobile.feature.online.MapaDs
 import com.swordfish.lemuroid.app.mobile.feature.online.SalaJuego
+import com.swordfish.lemuroid.app.mobile.feature.online.SalaOnline
 import com.swordfish.lemuroid.app.mobile.feature.settings.SettingsManager
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelInput
 import com.swordfish.lemuroid.app.shared.game.viewmodel.GameViewModelRetroGameView
@@ -31,6 +33,7 @@ import com.swordfish.lemuroid.lib.core.CoreVariablesManager
 import com.swordfish.lemuroid.lib.game.GameLoader
 import com.swordfish.lemuroid.lib.library.GameSystem
 import com.swordfish.lemuroid.lib.library.SystemCoreConfig
+import com.swordfish.lemuroid.lib.library.SystemID
 import com.swordfish.lemuroid.lib.library.db.entity.Game
 import com.swordfish.lemuroid.lib.saves.SavesManager
 import com.swordfish.lemuroid.lib.saves.StatesManager
@@ -426,6 +429,52 @@ class BaseGameScreenViewModel(
 
     private var progresoPeriodico: Job? = null
 
+    /** Pokemulador: HeartGold y SoulSilver en una sala, veros por el mapa (MapaDs). */
+    private val esDs = system.id == SystemID.NDS
+    private var mapaDs: MapaDs? = null
+
+    /** Los amigos que están en tu mapa, para pintarlos encima del juego. */
+    val marcasMapaDs = MutableStateFlow<List<MapaDs.Marca>>(emptyList())
+
+    /** Si las dos pantallas de la DS van una al lado de la otra (ajuste del núcleo). */
+    val pantallasDsLadoALado = MutableStateFlow(false)
+
+    private fun empezarMapaDs() {
+        if (!esDs || mapaDs != null) return
+        val sala = SalaOnline.salaDelJuego(appContext) ?: return
+        mapaDs =
+            MapaDs(
+                anfitrion = sala.anfitrion,
+                id = sala.id,
+                nombre = sala.nombre,
+                leerEstado = {
+                    withContext(Dispatchers.IO) {
+                        if (loadingState.value) null else runCatching { retroGameView.retroGameView?.serializeState(true) }.getOrNull()
+                    }
+                },
+                leerPartida = {
+                    withContext(Dispatchers.IO) { runCatching { retroGameView.retroGameView?.serializeSRAM(true) }.getOrNull() }
+                },
+                avisar = { sideEffects.showToast(it) },
+                marcas = { lista ->
+                    marcasMapaDs.value = lista
+                    if (lista.isNotEmpty()) {
+                        val disposicion =
+                            runCatching { retroGameView.retroGameView?.getVariables() }.getOrNull()
+                                ?.firstOrNull { it.key == "melonds_screen_layout1" || it.key == "desmume_screens_layout" }
+                                ?.value
+                        pantallasDsLadoALado.value = disposicion?.startsWith("left") == true
+                    }
+                },
+            ).also { it.empezar(viewModelScope) }
+    }
+
+    override fun onCleared() {
+        mapaDs?.parar()
+        mapaDs = null
+        super.onCleared()
+    }
+
     private suspend fun guardarProgresoSala() {
         val sala = salaJuego ?: return
         val captura =
@@ -447,6 +496,7 @@ class BaseGameScreenViewModel(
             partidaVigilada = true
             vigilarPartida()
         }
+        if (salaJuego != null) empezarMapaDs()
         if (salaJuego != null && progresoPeriodico == null) {
             // Si los amigos están en la sala a la vez, que vean cómo vamos mientras jugamos.
             progresoPeriodico =

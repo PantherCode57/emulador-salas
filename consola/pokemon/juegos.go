@@ -9,12 +9,12 @@ import (
 	"strings"
 )
 
-// Juego: una ROM de /roms/gb, /roms/gbc o /roms/gba, con lo que dice de ella su gamelist.xml.
+// Juego: una ROM de /roms/gb, /roms/gbc, /roms/gba o /roms/nds, con lo que dice de ella su gamelist.xml.
 type Juego struct {
 	Ruta     string // completa
 	Relativa string // dentro de /roms ("gba/Pokemon - FireRed Version (USA).zip"): lo que se guarda en la sala
 	Titulo   string // <name> (en español) o, si no lo hay, el nombre del archivo arreglado
-	Sistema  string // gb, gbc, gba
+	Sistema  string // gb, gbc, gba, nds
 	Genero   string // <genre>: «GBA  ·  2004  ·  Aventura y rol»
 	Desc     string // <desc>
 	Tarjeta  string // la tarjeta de la lista ya hecha (images/panther/…): redondeada, con sombra, 267×166
@@ -31,9 +31,10 @@ var sistemas = map[string]struct {
 	"gb":  {"Game Boy", 0, [3]uint8{96, 128, 56}},
 	"gbc": {"Game Boy Color", 1, [3]uint8{214, 51, 132}},
 	"gba": {"GBA", 2, [3]uint8{91, 79, 207}},
+	"nds": {"Nintendo DS", 3, [3]uint8{70, 70, 78}},
 }
 
-var extensiones = map[string]bool{".zip": true, ".gb": true, ".gbc": true, ".gba": true, ".sgb": true}
+var extensiones = map[string]bool{".zip": true, ".gb": true, ".gbc": true, ".gba": true, ".sgb": true, ".nds": true}
 
 // base: el nombre del archivo sin la extensión (el que usa RetroArch para la partida).
 func (j Juego) base() string {
@@ -187,6 +188,15 @@ func (j Juego) genero() string {
 func nucleoDe(sis string) (string, bool) {
 	if v := os.Getenv("POKEMON_NUCLEO_" + strings.ToUpper(sis)); v != "" {
 		return v, sis == "gba" && os.Getenv("POKEMON_GBAPK") != "0"
+	}
+	if sis == "nds" {
+		// melonDS DS primero: es el del móvil y trae el Wi-Fi de la comunidad (Club Wi-Fi, GTS).
+		for _, n := range []string{"melondsds_libretro.so", "melonds_libretro.so"} {
+			if r := filepath.Join(carpetaCores, n); existe(r) {
+				return r, false
+			}
+		}
+		return filepath.Join(carpetaCores, "melondsds_libretro.so"), false
 	}
 	if sis == "gba" {
 		propio := filepath.Join(carpetaPrograma, "mgba_libretro.so")

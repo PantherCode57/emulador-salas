@@ -84,7 +84,7 @@ func main() {
 	progresoPropio := opciones.String("progreso", "", "modo sala: archivo JSON con nuestro progreso")
 	carpetaAmigos := opciones.String("amigos", "", "modo sala: carpeta donde guardar el progreso de los amigos")
 	idPropio := opciones.String("id", "", "modo sala: nuestro identificador en la sala")
-	puertosJuego := opciones.String("juego", "4096,56400", "modo sala: puertos de juego que van por la sala (GBA-PK, cable link de Game Boy); 0 ninguno")
+	puertosJuego := opciones.String("juego", "4096,56400,4097", "modo sala: puertos de juego que van por la sala (GBA-PK, cable link de Game Boy, mapa de DS); 0 ninguno")
 	_ = opciones.Parse(os.Args[2:])
 	if *puertoLocal == 0 {
 		*puertoLocal = *puerto

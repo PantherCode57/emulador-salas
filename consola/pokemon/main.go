@@ -48,8 +48,10 @@ var (
 	carpetaCores    = entorno("POKEMON_CORES", filepath.Join(casa, ".config", "retroarch", "cores"))
 	carpetaSavesRA  = entorno("POKEMON_SAVES", filepath.Join(casa, ".config", "retroarch", "saves"))
 	retroarchBin    = entorno("CONSOLA_RETROARCH", "/opt/retroarch/bin/retroarch")
-	configRA        = entorno("CONSOLA_RETROARCH_CFG", filepath.Join(casa, ".config", "retroarch", "retroarch.cfg"))
-	nucleoPantalla  = entorno("CONSOLA_NUCLEO", filepath.Join(carpetaPrograma, "pokemulador_libretro.so"))
+	// Los de DS no los abre el emulador de Panther (solo lleva mGBA), sino el RetroArch de la consola.
+	retroarchDS    = entorno("POKEMON_RETROARCH_DS", "/opt/retroarch/bin/retroarch")
+	configRA       = entorno("CONSOLA_RETROARCH_CFG", filepath.Join(casa, ".config", "retroarch", "retroarch.cfg"))
+	nucleoPantalla = entorno("CONSOLA_NUCLEO", filepath.Join(carpetaPrograma, "pokemulador_libretro.so"))
 )
 
 func carpetaCasa() string {

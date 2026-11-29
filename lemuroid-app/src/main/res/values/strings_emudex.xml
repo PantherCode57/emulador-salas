@@ -61,7 +61,7 @@
     <string name="emudex_fase_esperando_vuelta">Tu amigo no está ahora. Puedes jugar igual: si vuelve, os conectáis solos.</string>
     <string name="emudex_sala_gba_compartida">En Rojo Fuego, Verde Hoja, Rubí, Zafiro y Esmeralda os veréis andando por el mapa (Rojo Fuego con Verde Hoja; Rubí, Zafiro y Esmeralda entre ellos). Se conecta solo al abrir el juego desde aquí. Basado en GBA-PK Multiplayer, de TheHunterManX.</string>
     <string name="emudex_sala_gb_cable">El cable link va por la sala: id los dos al Centro Pokémon, subid a la planta de arriba y hablad con la recepcionista para intercambiar o combatir. Los dos tenéis que abrir el juego desde aquí.</string>
-    <string name="emudex_sala_ds_wifi">En DS el online original vuelve a funcionar con servidores de la comunidad (Platino, HeartGold, SoulSilver, Negro, Blanco y sus secuelas; Diamante y Perla puede que no). En el juego: Nintendo WFC › Ajustes, buscad el punto de acceso «melonAP» y conectad. Luego registraos en el Bloc de Amigos y usad el Club Wi-Fi o el GTS. Esto va por Internet, no por la sala.</string>
+    <string name="emudex_sala_ds_wifi">En HeartGold y SoulSilver os veréis por el mapa: al jugar desde la sala sale un aviso con dónde está cada uno (también entre HeartGold y SoulSilver, y con la consola). Para combatir o intercambiar, id al Club Wi-Fi del Centro Pokémon: Nintendo WFC › Ajustes, punto de acceso «melonAP», y registraos en el Bloc de Amigos. Eso va por Internet.</string>
     <string name="emudex_sala_sin_online">En este juego no hay intercambios ni combates online (solo en 3DS), pero tu amigo verá cómo vas.</string>
     <string name="emudex_progreso_titulo">Cómo va %1$s</string>
     <string name="emudex_progreso_tuyo">Cómo vas tú</string>

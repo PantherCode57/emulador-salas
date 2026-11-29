@@ -40,12 +40,15 @@ func esRojoFuego(j Juego) bool {
 }
 
 type orden struct {
-	args, env  []string
-	juego      Juego
-	sala       *Sala
-	guardados  string
-	devolverA  string // a dónde vuelve la partida de siempre al terminar
-	conGbaPk   bool
+	args, env []string
+	juego     Juego
+	sala      *Sala
+	guardados string
+	devolverA string // a dónde vuelve la partida de siempre al terminar
+	conGbaPk  bool
+	programa  string // con qué se abre ("" = el de siempre, el emulador de Panther)
+	mapaDS    bool   // HeartGold o SoulSilver en una sala: veros por el mapa (ds_mapa.go)
+	anfitrion bool
 }
 
 // prepararJuego deja todo listo para abrir el juego. modo: nil sin sala, true si tenemos la sala
@@ -138,6 +141,12 @@ func prepararJuego(j Juego, s *Sala, modo *bool, jug *Jugador) (orden, error) {
 	}
 	_ = escribirAtomico(cfg, []byte(b.String()))
 	o.args = []string{"-L", nucleo, j.Ruta, "--appendconfig", cfg}
+	if j.Sistema == "nds" {
+		o.programa = retroarchDS
+		if modo != nil {
+			o.mapaDS, o.anfitrion = true, *modo
+		}
+	}
 	return o, nil
 }
 

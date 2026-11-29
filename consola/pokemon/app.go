@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 )
@@ -24,6 +25,7 @@ type app struct {
 	srv    *servidorPantalla
 	ra     *retroarch // la pantalla (nil mientras se juega)
 	juego  *retroarch // el juego abierto
+	mapa   *mapaDS    // veros por el mapa en HeartGold y SoulSilver (solo con sala)
 	luz    *luz
 	tareas chan func()
 	salir  chan struct{}
@@ -104,6 +106,8 @@ func (a *app) cerrarTodo() {
 	if a.juego != nil {
 		a.juego.cerrar()
 	}
+	a.mapa.parar()
+	a.mapa = nil
 	a.salirSala()
 	a.ra.cerrar()
 }
@@ -526,7 +530,11 @@ func (a *app) jugar(j Juego, s *Sala) {
 	a.ra.cerrar()
 	a.ra = nil
 	pintarFB(a.l.img)
-	g, err := abrirRetroArch(o.args, o.env, "juego.txt", true)
+	programa := retroarchBin
+	if o.programa != "" {
+		programa = o.programa
+	}
+	g, err := abrirRetroArchCon(programa, o.args, o.env, "juego.txt", true)
 	if err != nil {
 		a.aviso("No se pudo abrir RetroArch: " + err.Error())
 		a.volverPantalla()
@@ -534,6 +542,9 @@ func (a *app) jugar(j Juego, s *Sala) {
 	}
 	a.juego, a.orden = g, o
 	a.inicioJuego = time.Now()
+	if o.mapaDS {
+		a.mapa = empezarMapaDS(o.anfitrion, a.jug, filepath.Join(o.guardados, j.base()+".srm"))
+	}
 	a.proximaCaptura = time.Now().Add(40 * time.Second)
 	if s != nil {
 		sumarProgreso(s, a.jug, 0, "", true)
@@ -562,6 +573,8 @@ func (a *app) progresoJuego() {
 func (a *app) juegoTerminado() {
 	g, o := a.juego, a.orden
 	a.juego = nil
+	a.mapa.parar()
+	a.mapa = nil
 	duracion := time.Since(a.inicioJuego)
 	if o.sala != nil {
 		sumarProgreso(o.sala, a.jug, duracion.Milliseconds(), "", true)

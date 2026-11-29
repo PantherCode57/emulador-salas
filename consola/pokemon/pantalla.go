@@ -140,12 +140,17 @@ type retroarch struct {
 // abrirRetroArch lanza RetroArch con la configuración de la consola y lo que se le añada (--appendconfig
 // y el núcleo), y deja lo que diga en el registro indicado.
 func abrirRetroArch(args, env []string, registro string, juego bool) (*retroarch, error) {
+	return abrirRetroArchCon(retroarchBin, args, env, registro, juego)
+}
+
+// abrirRetroArchCon: lo mismo, con otro programa (el RetroArch de verdad para los juegos de DS).
+func abrirRetroArchCon(programa string, args, env []string, registro string, juego bool) (*retroarch, error) {
 	if configRA != "" {
 		if _, err := os.Stat(configRA); err == nil {
 			args = append([]string{"--config", configRA}, args...)
 		}
 	}
-	cmd := exec.Command(retroarchBin, args...)
+	cmd := exec.Command(programa, args...)
 	cmd.Env = append(os.Environ(), env...)
 	grupoPropio(cmd)
 	var salida *os.File

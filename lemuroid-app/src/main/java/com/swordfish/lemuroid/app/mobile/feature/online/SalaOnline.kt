@@ -322,9 +322,25 @@ object SalaOnline {
                 .put("codigo", codigo)
                 .put("anfitrion", anfitrion)
                 .put("nombre", idJugador(context))
+                .put("visible", nombreVisible(context))
                 .toString(),
         )
     }
+
+    /** La sala en la que se juega, vista desde el proceso del juego (null = ninguna, o aún sin rol). */
+    data class SalaDelJuego(val codigo: String, val anfitrion: Boolean, val id: String, val nombre: String)
+
+    fun salaDelJuego(context: Context): SalaDelJuego? =
+        runCatching {
+            val json = JSONObject(File(context.filesDir, ARCHIVO).readText())
+            val id = json.optString("nombre")
+            SalaDelJuego(
+                codigo = json.optString("codigo"),
+                anfitrion = json.optBoolean("anfitrion"),
+                id = id,
+                nombre = json.optString("visible").ifBlank { id },
+            )
+        }.getOrNull()?.takeIf { it.codigo.isNotBlank() }
 
     private fun leer(
         context: Context,

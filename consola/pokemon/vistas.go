@@ -443,6 +443,10 @@ func (a *app) dibujarSala() {
 	// Qué se puede hacer juntos.
 	titulo, texto := "Combates e intercambios por cable link",
 		"Entrad los dos al juego desde la sala y id al Centro Pokémon, como con el cable de verdad."
+	if s.Sistema == "nds" {
+		titulo = "Os veréis por el mapa (HeartGold y SoulSilver)"
+		texto = "Arriba saldrá dónde está cada uno. Para combatir o intercambiar, id al Club Wi-Fi del Centro Pokémon (necesita Internet)."
+	}
 	if s.Sistema == "gba" {
 		titulo = "Os veréis por el mapa"
 		texto = "Rojo Fuego con Verde Hoja; Rubí, Zafiro y Esmeralda entre ellos. Hablad con el otro jugador para combatir o intercambiar."

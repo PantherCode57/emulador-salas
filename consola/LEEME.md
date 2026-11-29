@@ -199,6 +199,18 @@ Lo que se le pone a una consola portátil con Linux (probado en una Game Console
   - `WhatsApp.sh`: lo que abre EmulationStation. Usa `/opt/retroarch/bin/retroarch`, no el script
     `/usr/local/bin/retroarch`, que lo abre aparte y al cerrarlo dejaba RetroArch encima del menú.
 
+- **Pokémon y la DS** (`pokemon/`): la app también enseña los juegos de `/roms/nds` (.nds). No los
+  abre el emulador de Panther (solo lleva mGBA), sino el RetroArch de la consola
+  (`POKEMON_RETROARCH_DS`, por defecto `/opt/retroarch/bin/retroarch`) con melonDS DS
+  (`melondsds_libretro.so`) o, si no está, melonDS (`melonds_libretro.so`).
+  - En una sala de HeartGold o SoulSilver os veis por el mapa (`ds_mapa.go`, prueba): la app lee la
+    memoria del juego con `READ_CORE_MEMORY` de RetroArch, encuentra tu partida con los bytes de tu
+    `.srm` (nombre, ID y SID) y al personaje en la casilla por la que entraste al mapa. Tu mapa y tu
+    casilla van por la sala (puerto 4097, como GBA-PK y el cable link) y arriba sale dónde está
+    cada uno («Pablo está aquí: 3 a la derecha y 2 arriba»), con `SHOW_MSG`.
+  - Combatir e intercambiar: en el Club Wi-Fi del Centro Pokémon, con el Wi-Fi de la comunidad de
+    melonDS DS (necesita Internet). Todo lo que pasa se apunta en `registro.txt` («mapa DS: …»).
+
 Compilar para la consola (Go, sin cgo):
 
     cd consola/whatsapp && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" .
